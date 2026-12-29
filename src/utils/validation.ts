@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): T {
   try {
-    return schema.parse(input);
+    // MCP clients may omit `arguments` for tools without required parameters.
+    return schema.parse(input ?? {});
   } catch (error) {
     if (error instanceof z.ZodError) {
       const issues = error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join(', ');

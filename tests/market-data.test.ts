@@ -37,3 +37,8 @@ test('get_klines maps binance-api-node volume and trade fields', async () => {
   assert.equal(result.data[0].takerBuyBaseAssetVolume, '1756.87');
   assert.equal(result.data[0].takerBuyQuoteAssetVolume, '28.46');
 });
+
+test('tools without required parameters accept omitted arguments', async () => {
+  const result = await getTool('get_server_time').handler({ time: async () => 1 }, undefined);
+  assert.equal(result.serverTime, 1);
+});
