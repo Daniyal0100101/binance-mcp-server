@@ -16,10 +16,11 @@ export function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): T {
 /**
  * Validates a Binance trading pair symbol.
  * Accepts standard symbols like BTCUSDT, ETHUSDT, etc.
- * Also accepts symbols with numeric prefixes like 1000SATSUSDT, 1INCHUSDT.
+ * Also accepts numeric prefixes (1000SATSUSDT), one-letter bases (SUSDT, SBTC)
+ * and quote assets ending in a digit (BTCUSD1).
  */
 export function isValidSymbol(symbol: string): boolean {
-  return /^[A-Z0-9]{2,}USDT?$|^[A-Z0-9]{2,}[A-Z]{3,}$/.test(symbol) && symbol.length >= 6;
+  return /^[A-Z0-9]{4,}$/.test(symbol);
 }
 
 export function validateSymbol(symbol: string): void {
