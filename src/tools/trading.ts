@@ -12,7 +12,7 @@ import {
   validatePrice,
   validateStopPrice,
 } from '../utils/validation.js';
-import { BinanceError, handleBinanceError } from '../utils/error-handling.js';
+import { BinanceError, handleBinanceError, sanitizeError } from '../utils/error-handling.js';
 import { withRetry } from '../utils/retry.js';
 import { getNetworkMode } from '../config/binance.js';
 
@@ -359,11 +359,27 @@ export const tradingTools = [
       }
 
       try {
-        const cancelResults = await binanceClient.cancelOpenOrders(
-          input.symbol ? { symbol: input.symbol } : {}
-        );
+        // Binance only cancels per symbol, so find the pairs that have open orders first.
+        let symbols: string[];
+        if (input.symbol) {
+          symbols = [input.symbol];
+        } else {
+          const openOrders = await withRetry(() => binanceClient.openOrders({}));
+          symbols = [...new Set<string>(openOrders.map((order: any) => order.symbol))];
+        }
 
-        const results = Array.isArray(cancelResults) ? cancelResults : [cancelResults];
+        const results: any[] = [];
+        const failed: { symbol: string; error: string }[] = [];
+        for (const symbol of symbols) {
+          try {
+            results.push(...[await binanceClient.cancelOpenOrders({ symbol })].flat());
+          } catch (error) {
+            if (symbols.length === 1) {
+              throw error;
+            }
+            failed.push({ symbol, error: sanitizeError(error as Error) });
+          }
+        }
 
         return {
           symbol: input.symbol || 'ALL',
@@ -383,6 +399,7 @@ export const tradingTools = [
             side: result.side,
           })),
           count: results.length,
+          ...(failed.length > 0 ? { failed } : {}),
           network: networkMode,
           timestamp: Date.now(),
         };

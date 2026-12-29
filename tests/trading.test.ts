@@ -185,3 +185,22 @@ test('place_order reports a definite rejection as rejected', async () => {
     /^BinanceError: New order rejected: Account has insufficient balance/,
   );
 });
+
+test('cancel_all_orders without a symbol cancels each pair that has open orders', async () => {
+  const cancelled: string[] = [];
+  const client = {
+    openOrders: async () => [{ symbol: 'BTCUSDT' }, { symbol: 'ETHBTC' }, { symbol: 'BTCUSDT' }],
+    cancelOpenOrders: async ({ symbol }: { symbol: string }) => {
+      cancelled.push(symbol);
+      if (symbol === 'BTCUSDT') {
+        throw networkError();
+      }
+      return [{ symbol, orderId: 1 }, { symbol, orderId: 2 }];
+    },
+  };
+
+  const result = await getTool(tradingTools, 'cancel_all_orders').handler(client, {});
+  assert.deepEqual(cancelled, ['BTCUSDT', 'ETHBTC']);
+  assert.equal(result.count, 2);
+  assert.deepEqual(result.failed, [{ symbol: 'BTCUSDT', error: 'socket reset' }]);
+});
