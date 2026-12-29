@@ -204,3 +204,16 @@ test('cancel_all_orders without a symbol cancels each pair that has open orders'
   assert.equal(result.count, 2);
   assert.deepEqual(result.failed, [{ symbol: 'BTCUSDT', error: 'socket reset' }]);
 });
+
+test('get_dust_assets asks for convertible assets, not the conversion history', async () => {
+  const requests: unknown[][] = [];
+  const client = {
+    privateRequest: async (...args: unknown[]) => {
+      requests.push(args);
+      return { details: [] };
+    },
+  };
+
+  await getTool(dustTools, 'get_dust_assets').handler(client, {});
+  assert.deepEqual(requests, [['POST', '/sapi/v1/asset/dust-btc', {}]]);
+});

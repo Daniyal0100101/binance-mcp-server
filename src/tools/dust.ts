@@ -20,7 +20,7 @@ export const dustTools = [
       validateInput(GetDustAssetsSchema, args);
 
       try {
-        const result = await withRetry(() => binanceClient.dustLog());
+        const result = await withRetry(() => binanceClient.privateRequest('POST', '/sapi/v1/asset/dust-btc', {}));
         return {
           network: getNetworkMode(),
           data: result,
