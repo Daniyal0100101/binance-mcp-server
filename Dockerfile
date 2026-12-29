@@ -35,4 +35,5 @@ USER mcp
 ENV NODE_ENV=production
 
 # 启动应用
-CMD ["npm", "start"]
+# 直接运行 node：npm start 会向 stdout 输出内容，破坏 MCP stdio 协议
+CMD ["node", "dist/index.js"]

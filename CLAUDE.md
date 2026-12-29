@@ -99,7 +99,7 @@ The MCP server can be deployed using Docker for easy containerization and deploy
 
 2. **Run the container:**
    ```bash
-   docker run -d \
+   docker run -i --rm \
      --name binance-mcp-server \
      --env-file .env \
      binance-mcp-server
