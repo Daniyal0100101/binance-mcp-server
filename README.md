@@ -6,7 +6,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Binance e
 
 | Issue | Original | This fork |
 |---|---|---|
-| Timestamp sync | Missing `useServerTime` — signed endpoints fail with -1021 | Fixed with `useServerTime: true` |
+| Timestamp sync | Signs with the local clock — signed endpoints fail with -1021 when it drifts | Signs with Binance server time |
 | Symbol validation | Rejects numeric-prefixed symbols (1000SATSUSDT, 1INCHUSDT) | Fixed regex accepts numeric-prefixed symbols |
 | Order types | Only MARKET and LIMIT | All 7 types: MARKET, LIMIT, STOP_LOSS, STOP_LOSS_LIMIT, TAKE_PROFIT, TAKE_PROFIT_LIMIT, LIMIT_MAKER |
 | Time in force | Hardcoded GTC | Configurable GTC, IOC, FOK |
@@ -15,7 +15,6 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Binance e
 | Rate limiting | No retry logic | Exponential backoff with jitter for -1003 and network errors |
 | Error format | Doubled `isError` + `error` in JSON | Clean single error format |
 | Balance precision | `parseFloat + parseFloat` with FP artifacts | Exact decimal-string addition |
-| Config wiring | `recvWindow`/`timeout` declared but never passed to client | Properly wired |
 | MCP SDK | `@modelcontextprotocol/sdk@0.4.0` | Maintained v1 line (`@modelcontextprotocol/sdk@^1.32.2`) |
 | dotenv | Loads `.env` from cwd at startup | Removed — env vars only via config |
 | Vulnerabilities | 13 known (3 moderate, 10 high) | 0 |

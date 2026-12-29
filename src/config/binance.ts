@@ -11,8 +11,6 @@ export function getBinanceConfig() {
     apiKey,
     apiSecret,
     sandbox: testnet,
-    recvWindow: 5000,
-    timeout: 15000,
   };
 }
 

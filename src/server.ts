@@ -36,9 +36,9 @@ export class BinanceMCPServer {
       apiKey: config.apiKey,
       apiSecret: config.apiSecret,
       httpBase: config.sandbox ? 'https://testnet.binance.vision' : 'https://api.binance.com',
-      useServerTime: true,
-      recvWindow: config.recvWindow,
-      timeout: config.timeout,
+      // binance-api-node has no client-level useServerTime option; it signs with
+      // whatever getTime returns (or resolves to), so ask Binance for the time.
+      getTime: () => this.binanceClient.time(),
     } as any);
 
     this.tools = new Map();
