@@ -81,11 +81,12 @@ claude mcp add binance --env BINANCE_API_KEY=YOUR_API_KEY --env BINANCE_API_SECR
 
 #### 設定
 
-`.env` ファイルを作成：
-```env
-BINANCE_API_KEY=あなたの_api_キー
-BINANCE_API_SECRET=あなたの_api_シークレット
-BINANCE_TESTNET=true  # メインネット用に false に設定（実際のお金）
+次の環境変数をエクスポートします（サーバーは `.env` ファイルを自動的に読み込みません）：
+```bash
+export BINANCE_API_KEY=あなたの_api_キー
+export BINANCE_API_SECRET=あなたの_api_シークレット
+# メインネット用に false に設定（実際のお金）
+export BINANCE_TESTNET=true
 ```
 
 ## 利用可能なツール（例）

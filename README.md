@@ -70,7 +70,9 @@ Add to your MCP client configuration (Claude Desktop, Hermes, Cursor, etc.):
 }
 ```
 
-Set `BINANCE_TESTNET` to `"true"` for testnet mode.
+Set `BINANCE_TESTNET` to exactly `"true"` for testnet mode. Any other value, including `"True"` or `"1"`, selects mainnet and real funds.
+
+The server needs an API key and secret to start, even if you only use the market data tools. `get_trade_fee`, `get_dust_assets` and `convert_dust_to_bnb` use Binance `/sapi` endpoints, which the Spot Testnet does not offer.
 
 ## Environment Variables
 
@@ -83,7 +85,7 @@ Set `BINANCE_TESTNET` to `"true"` for testnet mode.
 
 ## Tools Reference
 
-### Market Data (7 tools, no API key needed)
+### Market Data (7 tools, public data)
 
 - `get_price` — Current price for a trading pair
 - `get_orderbook` — Order book depth data

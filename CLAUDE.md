@@ -61,7 +61,7 @@ This is a **Model Context Protocol (MCP) server** that exposes Binance exchange 
 - API credentials loaded from environment variables only
 - Trading functions log a warning when `BINANCE_TESTNET` is not `true`; they do not block mainnet orders
 - Input validation prevents malformed requests to Binance API
-- Error sanitization removes API keys/secrets from logs
+- Error sanitization redacts request signatures from errors and logs; API keys are sent only in a header
 
 ### Working with Tools
 
