@@ -155,3 +155,33 @@ test('convert_dust_to_bnb does not replay an ambiguous failed mutation', async (
   );
   assert.equal(calls, 1);
 });
+
+const marketOrder = { symbol: 'BTCUSDT', side: 'BUY', type: 'MARKET', quantity: '0.001' };
+
+const ambiguousErrors = [
+  networkError(),
+  Object.assign(new Error('Timeout waiting for response from backend server.'), { code: -1007 }),
+  new Error('502 Bad Gateway'),
+];
+
+for (const error of ambiguousErrors) {
+  test(`place_order warns that the order may exist after "${error.message}"`, async () => {
+    const client = { order: async () => { throw error; } };
+    await assert.rejects(
+      getTool(tradingTools, 'place_order').handler(client, marketOrder),
+      /Order status unknown \(.*Check get_open_orders and get_order_history for BTCUSDT/,
+    );
+  });
+}
+
+test('place_order reports a definite rejection as rejected', async () => {
+  const client = {
+    order: async () => {
+      throw Object.assign(new Error('Account has insufficient balance for requested action.'), { code: -2010 });
+    },
+  };
+  await assert.rejects(
+    getTool(tradingTools, 'place_order').handler(client, marketOrder),
+    /^BinanceError: New order rejected: Account has insufficient balance/,
+  );
+});

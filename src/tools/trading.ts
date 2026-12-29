@@ -12,7 +12,7 @@ import {
   validatePrice,
   validateStopPrice,
 } from '../utils/validation.js';
-import { handleBinanceError } from '../utils/error-handling.js';
+import { BinanceError, handleBinanceError } from '../utils/error-handling.js';
 import { withRetry } from '../utils/retry.js';
 import { getNetworkMode } from '../config/binance.js';
 
@@ -70,6 +70,23 @@ function buildOrderParams(input: any): any {
   }
 
   return params;
+}
+
+// Binance codes that mean the request may still have been executed.
+const UNKNOWN_EXECUTION_CODES = [-1000, -1001, -1006, -1007];
+
+function handlePlaceOrderError(error: any, symbol: string): never {
+  // Errors without a numeric Binance code are network or gateway failures.
+  if (typeof error?.code !== 'number' || UNKNOWN_EXECUTION_CODES.includes(error.code)) {
+    throw new BinanceError(
+      `Order status unknown (${error?.message || 'no response from Binance'}). ` +
+      `The order may have been placed. Check get_open_orders and get_order_history for ${symbol} before placing it again.`,
+      error?.code,
+      error
+    );
+  }
+
+  handleBinanceError(error);
 }
 
 export const tradingTools = [
@@ -142,7 +159,7 @@ export const tradingTools = [
           timestamp: Date.now(),
         };
       } catch (error) {
-        handleBinanceError(error);
+        handlePlaceOrderError(error, input.symbol);
       }
     },
   },
