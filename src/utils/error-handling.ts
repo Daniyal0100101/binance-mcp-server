@@ -23,6 +23,11 @@ export class ConfigurationError extends Error {
   }
 }
 
+// binance-api-node puts Binance's own explanation in error.message.
+function withDetail(summary: string, error: any): string {
+  return error.message ? `${summary}: ${error.message}` : summary;
+}
+
 export function handleBinanceError(error: any): never {
   if (typeof error.code === 'number') {
     switch (error.code) {
@@ -33,17 +38,17 @@ export function handleBinanceError(error: any): never {
       case -1002:
         throw new BinanceError('You are not authorized to execute this request', error.code, error);
       case -1003:
-        throw new BinanceError('Too many requests; current limit is exceeded', error.code, error);
+        throw new BinanceError(withDetail('Too many requests; current limit is exceeded', error), error.code, error);
       case -1021:
         throw new BinanceError('Timestamp for this request is outside of the recvWindow', error.code, error);
       case -1022:
         throw new BinanceError('Signature for this request is not valid', error.code, error);
       case -2010:
-        throw new BinanceError('New order rejected', error.code, error);
+        throw new BinanceError(withDetail('New order rejected', error), error.code, error);
       case -2011:
-        throw new BinanceError('Cancel rejected', error.code, error);
+        throw new BinanceError(withDetail('Cancel rejected', error), error.code, error);
       default:
-        throw new BinanceError(error.msg || 'Binance API error', error.code, error);
+        throw new BinanceError(error.message || 'Binance API error', error.code, error);
     }
   }
 
@@ -55,9 +60,13 @@ export function handleBinanceError(error: any): never {
 }
 
 export function sanitizeError(error: Error): string {
-  const message = error.message || 'Unknown error';
+  return sanitizeText(error.message || 'Unknown error');
+}
 
-  return message
+function sanitizeText(text: string): string {
+  return text
+    // Network errors quote the full signed request URL.
+    .replace(/signature=[^&\s"']+/gi, 'signature=[REDACTED]')
     .replace(/API key/gi, '[API_KEY]')
     .replace(/Secret/gi, '[SECRET]')
     .replace(/signature/gi, '[SIGNATURE]');
@@ -68,6 +77,6 @@ export function logError(error: Error): void {
   console.error(`[ERROR] ${error.name}: ${sanitizedMessage}`);
 
   if (error.stack && process.env.LOG_LEVEL === 'debug') {
-    console.error(error.stack);
+    console.error(sanitizeText(error.stack));
   }
 }
