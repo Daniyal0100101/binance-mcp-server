@@ -192,7 +192,8 @@ test('place_order reports a definite rejection as rejected', async () => {
 
 test('place_order reports a failed server-time lookup as a definite failure', async () => {
   const server = new BinanceMCPServer() as any;
-  server.binanceClient.timeImpl = async () => {
+  // The getTime callback calls binanceClient.time(), so stub that: no request leaves.
+  server.binanceClient.time = async () => {
     throw networkError();
   };
 
