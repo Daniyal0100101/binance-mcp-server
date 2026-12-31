@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dustTools } from '../src/tools/dust.js';
 import { tradingTools } from '../src/tools/trading.js';
+import { BinanceMCPServer } from '../src/server.js';
+import { RequestNotSentError } from '../src/utils/error-handling.js';
 
 interface ToolDefinition {
   name: string;
@@ -19,6 +21,8 @@ function networkError(): Error & { code: string } {
 }
 
 process.env.BINANCE_TESTNET = 'true';
+process.env.BINANCE_API_KEY = 'test-key';
+process.env.BINANCE_API_SECRET = 'test-secret';
 
 test('LIMIT_MAKER requires a price before calling Binance', async () => {
   let calls = 0;
@@ -186,6 +190,30 @@ test('place_order reports a definite rejection as rejected', async () => {
   );
 });
 
+test('place_order reports a failed server-time lookup as a definite failure', async () => {
+  const server = new BinanceMCPServer() as any;
+  server.binanceClient.timeImpl = async () => {
+    throw networkError();
+  };
+
+  // getTime is awaited before the signed request goes out, so nothing was sent.
+  const timeFailure = await server.binanceClient.accountInfo({}).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  assert.ok(timeFailure instanceof RequestNotSentError);
+
+  const client = { order: async () => { throw timeFailure; } };
+  await assert.rejects(
+    getTool(tradingTools, 'place_order').handler(client, marketOrder),
+    (error: Error) => {
+      assert.match(error.message, /Could not read Binance server time/);
+      assert.doesNotMatch(error.message, /may have been placed/);
+      return true;
+    },
+  );
+});
+
 test('cancel_all_orders without a symbol cancels each pair that has open orders', async () => {
   const cancelled: string[] = [];
   const client = {
@@ -203,6 +231,30 @@ test('cancel_all_orders without a symbol cancels each pair that has open orders'
   assert.deepEqual(cancelled, ['BTCUSDT', 'ETHBTC']);
   assert.equal(result.count, 2);
   assert.deepEqual(result.failed, [{ symbol: 'BTCUSDT', error: 'socket reset' }]);
+});
+
+test('cancel_all_orders counts the legs of a cancelled OCO order', async () => {
+  const client = {
+    cancelOpenOrders: async ({ symbol }: { symbol: string }) => [{
+      orderListId: 7,
+      contingencyType: 'OCO',
+      listStatusType: 'ALL_DONE',
+      listOrderStatus: 'ALL_DONE',
+      symbol,
+      orders: [{ symbol, orderId: 11 }, { symbol, orderId: 12 }],
+      orderReports: [
+        { symbol, orderId: 11, orderListId: 7, status: 'CANCELED', side: 'SELL' },
+        { symbol, orderId: 12, orderListId: 7, status: 'CANCELED', side: 'BUY' },
+      ],
+    }],
+  };
+
+  const result = await getTool(tradingTools, 'cancel_all_orders').handler(client, { symbol: 'BTCUSDT' });
+  assert.equal(result.count, 2);
+  assert.deepEqual(
+    result.cancelledOrders.map((order: any) => order.orderId),
+    [11, 12],
+  );
 });
 
 test('get_dust_assets asks for convertible assets, not the conversion history', async () => {

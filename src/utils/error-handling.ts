@@ -23,6 +23,17 @@ export class ConfigurationError extends Error {
   }
 }
 
+// Failures raised before a request was signed and sent, so nothing can have executed.
+export class RequestNotSentError extends Error {
+  constructor(
+    message: string,
+    public originalError?: Error
+  ) {
+    super(message);
+    this.name = 'RequestNotSentError';
+  }
+}
+
 // binance-api-node puts Binance's own explanation in error.message.
 function withDetail(summary: string, error: any): string {
   return error.message ? `${summary}: ${error.message}` : summary;
