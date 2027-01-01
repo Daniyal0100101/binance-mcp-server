@@ -12,7 +12,7 @@ import {
   validatePrice,
   validateStopPrice,
 } from '../utils/validation.js';
-import { handleBinanceError } from '../utils/error-handling.js';
+import { BinanceError, handleBinanceError, RequestNotSentError, sanitizeError } from '../utils/error-handling.js';
 import { withRetry } from '../utils/retry.js';
 import { getNetworkMode } from '../config/binance.js';
 
@@ -70,6 +70,28 @@ function buildOrderParams(input: any): any {
   }
 
   return params;
+}
+
+// Binance codes that mean the request may still have been executed.
+const UNKNOWN_EXECUTION_CODES = [-1000, -1001, -1006, -1007];
+
+function handlePlaceOrderError(error: any, symbol: string): never {
+  // A failure before the order was sent (such as the server-time lookup) placed nothing.
+  if (error instanceof RequestNotSentError) {
+    handleBinanceError(error);
+  }
+
+  // Errors without a numeric Binance code are network or gateway failures.
+  if (typeof error?.code !== 'number' || UNKNOWN_EXECUTION_CODES.includes(error.code)) {
+    throw new BinanceError(
+      `Order status unknown (${error?.message || 'no response from Binance'}). ` +
+      `The order may have been placed. Check get_open_orders and get_order_history for ${symbol} before placing it again.`,
+      error?.code,
+      error
+    );
+  }
+
+  handleBinanceError(error);
 }
 
 export const tradingTools = [
@@ -142,7 +164,7 @@ export const tradingTools = [
           timestamp: Date.now(),
         };
       } catch (error) {
-        handleBinanceError(error);
+        handlePlaceOrderError(error, input.symbol);
       }
     },
   },
@@ -342,15 +364,37 @@ export const tradingTools = [
       }
 
       try {
-        const cancelResults = await binanceClient.cancelOpenOrders(
-          input.symbol ? { symbol: input.symbol } : {}
-        );
+        // Binance only cancels per symbol, so find the pairs that have open orders first.
+        let symbols: string[];
+        if (input.symbol) {
+          symbols = [input.symbol];
+        } else {
+          const openOrders = await withRetry(() => binanceClient.openOrders({}));
+          symbols = [...new Set<string>(openOrders.map((order: any) => order.symbol))];
+        }
 
-        const results = Array.isArray(cancelResults) ? cancelResults : [cancelResults];
+        const results: any[] = [];
+        const failed: { symbol: string; error: string }[] = [];
+        for (const symbol of symbols) {
+          try {
+            results.push(...[await binanceClient.cancelOpenOrders({ symbol })].flat());
+          } catch (error) {
+            if (symbols.length === 1) {
+              throw error;
+            }
+            failed.push({ symbol, error: sanitizeError(error as Error) });
+          }
+        }
+
+        // An OCO cancellation returns one order-list summary; the cancelled orders
+        // themselves are in orderReports.
+        const cancelled = results.flatMap((result: any) =>
+          Array.isArray(result?.orderReports) ? result.orderReports : [result]
+        );
 
         return {
           symbol: input.symbol || 'ALL',
-          cancelledOrders: results.map((result: any) => ({
+          cancelledOrders: cancelled.map((result: any) => ({
             symbol: result.symbol,
             origClientOrderId: result.origClientOrderId,
             orderId: result.orderId,
@@ -365,7 +409,8 @@ export const tradingTools = [
             type: result.type,
             side: result.side,
           })),
-          count: results.length,
+          count: cancelled.length,
+          ...(failed.length > 0 ? { failed } : {}),
           network: networkMode,
           timestamp: Date.now(),
         };

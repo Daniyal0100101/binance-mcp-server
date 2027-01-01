@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): T {
   try {
-    return schema.parse(input);
+    // MCP clients may omit `arguments` for tools without required parameters.
+    return schema.parse(input ?? {});
   } catch (error) {
     if (error instanceof z.ZodError) {
       const issues = error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join(', ');
@@ -15,10 +16,11 @@ export function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): T {
 /**
  * Validates a Binance trading pair symbol.
  * Accepts standard symbols like BTCUSDT, ETHUSDT, etc.
- * Also accepts symbols with numeric prefixes like 1000SATSUSDT, 1INCHUSDT.
+ * Also accepts numeric prefixes (1000SATSUSDT), one-letter bases (SUSDT, SBTC)
+ * and quote assets ending in a digit (BTCUSD1).
  */
 export function isValidSymbol(symbol: string): boolean {
-  return /^[A-Z0-9]{2,}USDT?$|^[A-Z0-9]{2,}[A-Z]{3,}$/.test(symbol) && symbol.length >= 6;
+  return /^[A-Z0-9]{4,}$/.test(symbol);
 }
 
 export function validateSymbol(symbol: string): void {

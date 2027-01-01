@@ -81,11 +81,12 @@ claude mcp add binance --env BINANCE_API_KEY=YOUR_API_KEY --env BINANCE_API_SECR
 
 #### 配置
 
-创建 `.env` 文件：
-```env
-BINANCE_API_KEY=您的_api_密钥
-BINANCE_API_SECRET=您的_api_秘钥
-BINANCE_TESTNET=true  # 设置为 false 以使用主网（真实资金）
+导出以下环境变量（服务器不会自动加载 `.env` 文件）：
+```bash
+export BINANCE_API_KEY=您的_api_密钥
+export BINANCE_API_SECRET=您的_api_秘钥
+# 设置为 false 以使用主网（真实资金）
+export BINANCE_TESTNET=true
 ```
 
 ## 可用工具（示例）

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  isValidSymbol,
   validatePrice,
   validateQuantity,
   validateStopPrice,
@@ -20,3 +21,12 @@ for (const validate of validators) {
     }
   });
 }
+
+test('isValidSymbol accepts short bases and quote assets ending in a digit', () => {
+  for (const symbol of ['BTCUSDT', '1000SATSUSDT', 'SUSDT', 'SBTC', 'BTCUSD1']) {
+    assert.equal(isValidSymbol(symbol), true, symbol);
+  }
+  for (const symbol of ['', 'BTC', 'btcusdt', 'BTC/USDT', 'BTC-USDT', ' BTCUSDT']) {
+    assert.equal(isValidSymbol(symbol), false, symbol);
+  }
+});

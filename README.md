@@ -6,7 +6,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Binance e
 
 | Issue | Original | This fork |
 |---|---|---|
-| Timestamp sync | Missing `useServerTime` — signed endpoints fail with -1021 | Fixed with `useServerTime: true` |
+| Timestamp sync | Signs with the local clock — signed endpoints fail with -1021 when it drifts | Signs with Binance server time |
 | Symbol validation | Rejects numeric-prefixed symbols (1000SATSUSDT, 1INCHUSDT) | Fixed regex accepts numeric-prefixed symbols |
 | Order types | Only MARKET and LIMIT | All 7 types: MARKET, LIMIT, STOP_LOSS, STOP_LOSS_LIMIT, TAKE_PROFIT, TAKE_PROFIT_LIMIT, LIMIT_MAKER |
 | Time in force | Hardcoded GTC | Configurable GTC, IOC, FOK |
@@ -15,7 +15,6 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Binance e
 | Rate limiting | No retry logic | Exponential backoff with jitter for -1003 and network errors |
 | Error format | Doubled `isError` + `error` in JSON | Clean single error format |
 | Balance precision | `parseFloat + parseFloat` with FP artifacts | Exact decimal-string addition |
-| Config wiring | `recvWindow`/`timeout` declared but never passed to client | Properly wired |
 | MCP SDK | `@modelcontextprotocol/sdk@0.4.0` | Maintained v1 line (`@modelcontextprotocol/sdk@^1.32.2`) |
 | dotenv | Loads `.env` from cwd at startup | Removed — env vars only via config |
 | Vulnerabilities | 13 known (3 moderate, 10 high) | 0 |
@@ -71,7 +70,9 @@ Add to your MCP client configuration (Claude Desktop, Hermes, Cursor, etc.):
 }
 ```
 
-Set `BINANCE_TESTNET` to `"true"` for testnet mode.
+Set `BINANCE_TESTNET` to exactly `"true"` for testnet mode. Any other value, including `"True"` or `"1"`, selects mainnet and real funds.
+
+The server needs an API key and secret to start, even if you only use the market data tools. `get_trade_fee`, `get_dust_assets` and `convert_dust_to_bnb` use Binance `/sapi` endpoints, which the Spot Testnet does not offer.
 
 ## Environment Variables
 
@@ -84,7 +85,7 @@ Set `BINANCE_TESTNET` to `"true"` for testnet mode.
 
 ## Tools Reference
 
-### Market Data (7 tools, no API key needed)
+### Market Data (7 tools, public data)
 
 - `get_price` — Current price for a trading pair
 - `get_orderbook` — Order book depth data

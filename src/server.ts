@@ -6,7 +6,7 @@ import {
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import Binance from 'binance-api-node';
 import { getBinanceConfig, getServerConfig, validateEnvironment } from './config/binance.js';
-import { logError, sanitizeError } from './utils/error-handling.js';
+import { logError, RequestNotSentError, sanitizeError } from './utils/error-handling.js';
 import { marketDataTools } from './tools/market-data.js';
 import { accountTools } from './tools/account.js';
 import { tradingTools } from './tools/trading.js';
@@ -36,9 +36,16 @@ export class BinanceMCPServer {
       apiKey: config.apiKey,
       apiSecret: config.apiSecret,
       httpBase: config.sandbox ? 'https://testnet.binance.vision' : 'https://api.binance.com',
-      useServerTime: true,
-      recvWindow: config.recvWindow,
-      timeout: config.timeout,
+      // binance-api-node has no client-level useServerTime option; it signs with
+      // whatever getTime returns (or resolves to), so ask Binance for the time.
+      // getTime is awaited before the signed request goes out, so a failure here
+      // means the request was never sent.
+      getTime: () => this.binanceClient.time().catch((error: any) => {
+        throw new RequestNotSentError(
+          `Could not read Binance server time (${error?.message || 'no response from Binance'})`,
+          error
+        );
+      }),
     } as any);
 
     this.tools = new Map();
